@@ -1,14 +1,3 @@
----
-title: scam-guard
-emoji: 🛡️
-colorFrom: gray
-colorTo: blue
-sdk: gradio
-app_file: app.py
-python_version: "3.11"
-pinned: false
----
-
 # scam-guard
 
 English · [繁體中文](#繁體中文)
