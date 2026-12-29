@@ -1,6 +1,6 @@
-# scam-guard
+**English** · [繁體中文](README.zh-TW.md)
 
-English · [繁體中文](#繁體中文)
+# scam-guard
 
 scam-guard checks a Traditional Chinese message, or a forwarded conversation, for signs of a scam aimed at people in Taiwan. For each input it returns three things:
 
@@ -173,68 +173,3 @@ GitHub Actions runs two workflows. `ci.yml` installs the `dev`, `demo`, `llm`, a
 The code is under the MIT licence. See `LICENSE`.
 
 The contents of `testset/` are under CC BY-SA 4.0, not MIT. They hold public article IDs and SHA-256 digests from [Cofacts](https://cofacts.tw), a Taiwanese community fact-checking database. See `testset/LICENSE-DATA`.
-
----
-
-## 繁體中文
-
-[English](#scam-guard) · 繁體中文
-
-台灣中文詐騙訊息偵測。輸入一則訊息（或一整串轉傳對話），輸出三件事：
-
-1. 詐騙可能性（`scam_probability`）。
-2. 信心值（`confidence`），與可能性分開計算。
-3. 逐條依據，每條指回訊息裡的某個句子。
-
-信心低於 `0.40` 時 `scam_probability` 回 `None`（棄權）。
-
-### 架構
-
-`scam_guard.pipeline.detect()` 是唯一入口。registry、權重表、上限都由呼叫端傳入，沒有模組層級的全域狀態。四層偵測由便宜到昂貴：
-
-| 層 | 檢查 | 訊號 | Stage |
-|----|------|------|-------|
-| 網址 | `url_blocklist`（165 反詐騙諮詢專線的涉詐網址資料集）、短網址、TLD、host、品牌 | 黑名單確切命中是硬證據，其餘軟 | `LOCAL` |
-| 規則 | `speech_act`（21 條）、`evasion`（5）、`quotation` | Tier A 硬，Tier B 軟 | `LOCAL` |
-| 分類器 | `ngram_classifier`（char_wb TF-IDF 加 LR，零依賴推論） | strong | `LOCAL` |
-| 語意 | `llm_scam`、`llm_suspicious`（結構化 JSON 輸出） | strong | `EXPENSIVE` |
-
-- 短路只跳過 `EXPENSIVE`，`LOCAL` 一律全跑。
-- `quotation` 命中時取消短路：防詐宣導文命中的 Tier A 規則常比真詐騙多。
-- `compute_confidence()` 不接收 `Score`。
-- 依據由 `hit=True` 結果的 `detail` 加原文片段組成，呈現層不自己寫句子。
-- 未登錄權重、越界座標、RDAP 問不到都不當成 0 或空值。
-
-`scam_guard/` 是純函式核心，不做 I/O，`pyproject.toml` 的 ruff `banned-api` 擋住介面層與網路套件的 import。目錄見英文版。
-
-### 執行
-
-| 介面 | 指令 | 語意層 |
-|------|------|--------|
-| 瀏覽器 demo | GitHub Pages（Gradio-Lite、Pyodide，無伺服器） | 裝置內 transformers.js |
-| Gradio | `python app.py`（:7860） | Gemini |
-| REST API | `uvicorn api.app:app --port 8000` | Gemini |
-| web demo | `uvicorn clients.web.app:app --port 8100` | Gemini |
-| LINE bot | `uvicorn clients.line.app:app --port 8000` | Gemini |
-
-沒有 `GEMINI_API_KEY` 時伺服器端只跑前三層。安裝：`pip install -e ".[dev,demo,api,line,web]"`；機密放 gitignored 的 `.env`。cloudflared tunnel、LINE webhook 設定、Gemini 模型清單的步驟同英文版。
-
-REST API：`POST /check` 一律回 200（含棄權），讀 `abstained`，不要對 `scam_probability` 做數值比較。服務沒有認證與限流，要先放在網路層存取控制後面才能公開。
-
-### 開發
-
-```bash
-pip install -e ".[dev]"
-python3 -m pytest -q
-python3 -m ruff check .
-```
-
-### 現況與限制
-
-- 語意層已接上；LLM 呼叫失敗時整體判定失敗，不給降級判定。
-- `weights.toml` 多數權重是佔位值，可能性只保證單調、未校準；完整測試集評測進行中，2026-09-15 的報告在 `data/reports/`。
-- `domain_age` 預設不啟用，查不到 `.tw` 網域（RDAP 只走 HTTP/2，`net/` 只用標準庫）。
-
-### 授權
-
-程式碼 MIT（見 `LICENSE`）。`testset/` 是 CC BY-SA 4.0（取自 [Cofacts](https://cofacts.tw)，見 `testset/LICENSE-DATA`）。
